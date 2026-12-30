@@ -1,0 +1,139 @@
+{% extends "base.html" %}{% import "_macros.html" as mc %}{% block title %}{{ c.title|truncate(40) }}{% endblock %}
+{% block content %}
+{% set ct = sm.content if sm else {} %}
+<div class="crumbs"><a href="/circulars">Circulars</a> / #{{ c.id }}</div>
+<div class="pagehead">
+  <div><h1 class="ctitle">{{ c.title }}</h1>
+  <div class="meta">{{ mc.status(c.status) }} {{ mc.prio(ct.get('priority')) }} {{ mc.change(c.change_type) }}
+    <span class="muted">{{ c.circular_number or 'No circular number' }} · Issued {{ c.issue_date.strftime('%d %b %Y') if c.issue_date else 'date unknown' }} (on the circular)
+      · Listing page: {{ c.listing_date.strftime('%d %b %Y') if c.listing_date else (c.listing_month ~ ' (month only)' if c.listing_month else '—') }}{% if c.listing_date and c.issue_date and c.listing_date != c.issue_date %} <b class="amber">differs</b>{% endif %}
+      · Draft by {{ {'ai': 'AI (' ~ (sm.model or '') ~ ')', 'ai_insession': 'Claude, written in-session (no API call)', 'rules': 'text rules (no AI)', 'admin_edit': 'admin edit'}.get(sm.source, sm.source) if sm else '—' }} · Revision {{ sm.revision_no if sm }}</span></div></div>
+</div>
+{% if related %}<div class="flash flash-info">This is a {{ c.change_type|replace('_',' ') }} of <a href="/circulars/{{ related.id }}">{{ related.circular_number or related.title|truncate(60) }}</a>.</div>{% endif %}
+{% for o in changed_by %}<div class="flash flash-warning">A later circular changes this one: <a href="/circulars/{{ o.id }}">{{ o.title|truncate(90) }}</a> ({{ o.change_type|replace('_',' ') }}).</div>{% endfor %}
+
+<div class="detail">
+<div class="col-main">
+  {% if sm and sm.review_flags %}
+  <section class="card flags"><h2>Check before approving <small>{{ sm.review_flags|length }}</small></h2>
+    <ul>{% for fl in sm.review_flags %}<li><b>{{ fl.field }}</b>: {{ fl.issue }}</li>{% endfor %}</ul></section>
+  {% endif %}
+
+  <section class="card">
+  <h2>Review and edit</h2>
+  {% if sm %}
+  <form method="post" action="/circulars/{{ c.id }}/edit" class="editform">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="base_summary_id" value="{{ sm.id }}">
+    <label>Official title<input name="title" value="{{ ct.title }}" required></label>
+    <div class="row3">
+      <label>Circular number<input name="circular_number" value="{{ ct.circular_number }}"></label>
+      <label>Issue date<input type="date" name="issue_date" value="{{ ct.issue_date }}"></label>
+      <label>Academic session<input name="academic_session" value="{{ ct.academic_session }}" placeholder="2026-27"></label>
+    </div>
+    <div class="row3">
+      <label>Category<select name="category">{% for x in categories %}<option {{ 'selected' if ct.category == x }}>{{ x }}</option>{% endfor %}</select></label>
+      <label>Priority<select name="priority">{% for x in priorities %}<option {{ 'selected' if ct.priority == x }}>{{ x }}</option>{% endfor %}</select></label>
+      <label>Classes <small>comma separated</small><input name="applicable_classes" value="{{ (ct.applicable_classes or [])|join(', ') }}"></label>
+    </div>
+    <label>Summary for principals<textarea name="summary" rows="4" required>{{ ct.summary }}</textarea></label>
+    <label>Highlights <small>one per line</small><textarea name="highlights" rows="4">{{ (ct.highlights or [])|join('\n') }}</textarea></label>
+    <label>Applies to which schools<input name="applicability" value="{{ ct.applicability }}"></label>
+    <label>Action required by schools<textarea name="action_required" rows="3">{{ ct.action_required }}</textarea></label>
+    <fieldset><legend>Deadlines</legend>
+      <table class="tbl dl"><thead><tr><th>Keep</th><th>Date</th><th>Type</th><th>What</th><th>Exact words in circular</th><th>Page</th><th></th></tr></thead><tbody>
+      {% for d in ct.deadlines or [] %}<tr>
+        <td><select name="dl_keep"><option value="1">Keep</option><option value="0">Delete</option></select></td>
+        <td><input type="date" name="dl_date" value="{{ d.date }}"></td>
+        <td><select name="dl_type">{% for t in date_types %}<option {{ 'selected' if d.date_type == t }}>{{ t }}</option>{% endfor %}</select></td>
+        <td><input name="dl_desc" value="{{ d.description }}"></td>
+        <td><input name="dl_quote" value="{{ d.source_quote }}"></td>
+        <td><input name="dl_page" value="{{ d.page }}" size="2"></td>
+        <td>{% if d.verified %}<span class="ok" title="{{ d.verification }}">✓ found</span>{% elif d.verified == False %}<span class="red" title="{{ d.verification }}">not found</span>{% else %}<span class="amber" title="{{ d.verification }}">check PDF</span>{% endif %}</td></tr>{% endfor %}
+      <tr class="newrow"><td><select name="dl_keep"><option value="1">Add</option></select></td><td><input type="date" name="dl_date"></td>
+        <td><select name="dl_type">{% for t in date_types %}<option>{{ t }}</option>{% endfor %}</select></td>
+        <td><input name="dl_desc" placeholder="New deadline"></td><td><input name="dl_quote" placeholder="Quote from circular"></td><td><input name="dl_page" size="2"></td><td></td></tr>
+      </tbody></table>
+    </fieldset>
+    <label>Page references <small>"page: topic", one per line</small><textarea name="page_references" rows="3">{% for r in ct.page_references or [] %}{{ r.page }}: {{ r.topic }}
+{% endfor %}</textarea></label>
+    <div class="actions"><button class="btn">Save as new revision</button>
+      <span class="muted small">Saving after approval resets the approval.</span></div>
+  </form>
+  {% else %}<p class="muted">No draft yet.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Preview: what schools will see</h2>
+    <div class="preview">
+      <div class="pv-head"><span class="pv-board">CBSE</span> {{ mc.prio(ct.priority) }} <span class="muted small">{{ ct.category }}</span></div>
+      <h3>{{ ct.title }}</h3>
+      <div class="muted small">{{ ct.circular_number }}{% if ct.issue_date %} · {{ ct.issue_date }}{% endif %}{% if ct.academic_session %} · Session {{ ct.academic_session }}{% endif %}{% if ct.applicable_classes %} · {{ ct.applicable_classes|join(', ') }}{% endif %}</div>
+      <p>{{ ct.summary }}</p>
+      {% if ct.highlights %}<ul>{% for h in ct.highlights %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+      {% if ct.action_required %}<div class="pv-action"><b>What you need to do:</b> {{ ct.action_required }}</div>{% endif %}
+      {% if ct.deadlines %}<div class="pv-dl">{% for d in ct.deadlines %}<div><b>{{ d.date }}</b> · {{ d.description }}</div>{% endfor %}</div>{% endif %}
+      <a class="small" href="{{ c.latest_version.pdf_url if c.latest_version }}" rel="noopener noreferrer" target="_blank">Read the original circular</a>
+    </div>
+  </section>
+
+  <section class="card"><h2>JSON payload {{ 'that was approved' if approved else 'that would be sent after approval' }}</h2>
+    <p class="muted small">Mode: <b>{{ publish_mode }}</b>. Real delivery is {{ 'ON' if settings.publish_mode == 'http' and settings.publish_real_enabled else 'off' }}. Sent with header Idempotency-Key = publicationId.</p>
+    <pre class="json">{{ payload }}</pre></section>
+</div>
+
+<aside class="col-side">
+  <section class="card">
+    <h2>Decision</h2>
+    {% if c.status == 'pending_approval' and sm %}
+    <form method="post" action="/circulars/{{ c.id }}/approve">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="summary_id" value="{{ sm.id }}">
+      {% if sm.review_flags %}<label class="check"><input type="checkbox" name="flags_ack" value="1"> I checked the {{ sm.review_flags|length }} flagged item(s) against the original circular.</label>{% endif %}
+      <label>Note (optional)<input name="comment"></label>
+      <button class="btn primary full">Approve revision {{ sm.revision_no }}{{ ' and publish' if settings.publish_auto_after_approval and publish_mode != 'disabled' }}</button>
+    </form>
+    {% endif %}
+    {% if c.status in ['pending_approval', 'approved', 'publication_failed'] %}
+    <form method="post" action="/circulars/{{ c.id }}/reject" class="mt">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <label>Reason for rejecting<input name="comment" required></label>
+      <button class="btn danger full">Reject</button>
+    </form>{% endif %}
+    {% if c.status in ['approved', 'publication_failed'] %}
+    <form method="post" action="/circulars/{{ c.id }}/publish" class="mt">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}">
+      <button class="btn primary full">{{ 'Retry publication' if c.status == 'publication_failed' else 'Publish approved version' }}</button>
+      {% if c.status == 'publication_failed' %}<p class="small muted">A retry sends the same publication ID, so a receiver that already stored it will not store it twice. If the last result was uncertain, check the Academic App first.</p>{% endif %}
+    </form>{% endif %}
+    {% if c.status in ['rejected', 'withdrawn', 'superseded', 'publication_failed'] %}
+    <form method="post" action="/circulars/{{ c.id }}/reopen" class="mt"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn ghost full">Reopen for review</button></form>{% endif %}
+    {% if c.status == 'published' %}<p>Published revision {{ (c.summaries|selectattr('id','equalto',c.published_summary_id)|first).revision_no if c.published_summary_id }}. Edit and approve again to send an update.</p>{% endif %}
+    <form method="post" action="/circulars/{{ c.id }}/reanalyze" class="mt"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn ghost full">Generate a fresh draft</button></form>
+  </section>
+
+  <section class="card"><h2>Original document</h2>
+    <ul class="list">{% for v in c.versions|reverse %}<li>
+      <b>Version {{ v.version_no }}</b> · {{ v.page_count }} page(s){% if v.is_scanned %} · <span class="amber">scanned</span>{% endif %}<br>
+      <a href="/circulars/{{ c.id }}/pdf/{{ v.version_no }}" target="_blank">View PDF</a> · <a href="/circulars/{{ c.id }}/text/{{ v.version_no }}">Extracted text</a> · <a href="{{ v.pdf_url }}" rel="noopener noreferrer" target="_blank">Official link</a>
+      <br><small class="muted">{{ v.fetched_at.strftime('%d %b %Y %H:%M') }} UTC · {{ v.extraction_method }} · sha {{ v.sha256[:10] }}</small></li>{% endfor %}</ul>
+    <h3>Seen on</h3>
+    <ul class="list small">{% for l in c.listings %}<li>{{ l.source_key }} · {{ l.language|upper }} · <a href="{{ l.page_url }}" rel="noopener noreferrer" target="_blank">listing page</a></li>{% endfor %}</ul>
+  </section>
+
+  <section class="card"><h2>Publication attempts</h2>
+    {% if attempts %}<ul class="list small">{% for a in attempts %}<li><span class="health h-{{ 'ok' if a.outcome == 'success' else ('partial' if a.outcome == 'uncertain' else 'error') }}">{{ a.outcome }}</span>
+      #{{ a.attempt_no }} · HTTP {{ a.http_status or '—' }} · {{ a.created_at.strftime('%d %b %H:%M') }}<br><code>{{ a.publication_id }}</code>{% if a.error %}<br><span class="red">{{ a.error|truncate(140) }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted small">None yet.</p>{% endif %}</section>
+
+  <section class="card"><h2>Draft revisions</h2>
+    <ul class="list small">{% for s2 in c.summaries|reverse %}<li>Rev {{ s2.revision_no }} · {{ s2.source }} · {{ s2.created_by }} · {{ s2.created_at.strftime('%d %b %H:%M') }}
+      {% if s2.id == c.approved_summary_id %}<span class="tag">approved</span>{% endif %}{% if s2.id == c.published_summary_id %}<span class="tag good">published</span>{% endif %}
+      <details><summary>Show</summary><pre class="json small">{{ s2.content|tojson(indent=1) }}</pre></details></li>{% endfor %}</ul></section>
+
+  <section class="card"><h2>Approval history</h2>
+    {% if approvals %}<ul class="list small">{% for a in approvals %}<li><b>{{ a.action }}</b> by {{ a.actor }} · {{ a.created_at.strftime('%d %b %Y %H:%M') }}{% if a.comment %}<br>“{{ a.comment }}”{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted small">No decisions yet.</p>{% endif %}</section>
+
+  <section class="card"><h2>Audit log</h2>
+    <ul class="list small">{% for a in audit_rows %}<li>{{ a.created_at.strftime('%d %b %H:%M') }} · <b>{{ a.action }}</b> · {{ a.actor }}</li>{% endfor %}</ul></section>
+</aside>
+</div>
+{% endblock %}

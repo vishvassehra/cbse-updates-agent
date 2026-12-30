@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% import "_macros.html" as mc %}{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Dashboard</h1>
+  <form method="post" action="/sources/fetch"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn primary">Fetch now</button></form>
+</div>
+{% if provider == 'rules' %}<div class="flash flash-warning">No AI provider is configured, so drafts are prepared by simple text rules. Set ANTHROPIC_API_KEY to get AI summaries.</div>{% endif %}
+<section class="stats">
+  <a class="stat" href="/circulars"><b>{{ total }}</b><span>Circulars fetched</span></a>
+  <a class="stat accent" href="/circulars?status=pending_approval"><b>{{ counts.get('pending_approval', 0) }}</b><span>Pending approval</span></a>
+  <a class="stat" href="/circulars?status=approved"><b>{{ counts.get('approved', 0) }}</b><span>Approved, not yet published</span></a>
+  <a class="stat good" href="/circulars?status=published"><b>{{ counts.get('published', 0) }}</b><span>Published</span></a>
+  <a class="stat" href="/circulars?status=rejected"><b>{{ counts.get('rejected', 0) }}</b><span>Rejected</span></a>
+  <a class="stat bad" href="/circulars?status=publication_failed"><b>{{ counts.get('publication_failed', 0) }}</b><span>Publication failed</span><em>{{ failed_attempts }} failed attempt(s) in total</em></a>
+</section>
+<div class="grid2">
+  <section class="card">
+    <h2>Upcoming deadlines <small>next 45 days</small></h2>
+    {% if deadlines %}<table class="tbl"><tbody>
+    {% for d in deadlines %}<tr>
+      <td class="nowrap"><b>{{ d.date.strftime('%d %b %Y') }}</b><br><small class="{{ 'red' if d.days <= 7 else 'muted' }}">{{ 'today' if d.days == 0 else 'in ' ~ d.days ~ ' days' }}</small></td>
+      <td><a href="/circulars/{{ d.circular.id }}">{{ d.circular.title|truncate(80) }}</a><br><small class="muted">{{ d.deadline.description }}{% if d.deadline.verified == False %} · <span class="red">unverified</span>{% endif %}</small></td>
+      <td>{{ mc.status(d.circular.status) }}</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="muted">No deadlines in the next 45 days.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Waiting for you</h2>
+    {% if pending %}<ul class="list">{% for c in pending %}<li><a href="/circulars/{{ c.id }}">{{ c.title|truncate(90) }}</a>
+      <div>{{ mc.prio(c.latest_summary.content.get('priority') if c.latest_summary) }} {{ mc.change(c.change_type) }}
+      {% if c.needs_review %}<span class="tag warn">needs checking</span>{% endif %}
+      <small class="muted">{{ c.issue_date.strftime('%d %b %Y') if c.issue_date else 'date unknown' }}</small></div></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nothing is waiting for approval.</p>{% endif %}
+  </section>
+</div>
+<section class="card">
+  <h2>Source health</h2>
+  <table class="tbl"><thead><tr><th>Source</th><th>Last run</th><th>Status</th><th>Found</th><th>New</th><th>Errors</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td>{{ r.source.name if r.source else r.key }}</td>
+    {% if r.last %}<td>{{ r.last.started_at.strftime('%d %b %H:%M') }} UTC</td><td><span class="health h-{{ r.last.status }}">{{ r.last.status }}</span></td>
+    <td>{{ r.last.items_found }}</td><td>{{ r.last.new_circulars }}{% if r.last.new_versions %} +{{ r.last.new_versions }} rev{% endif %}</td>
+    <td><small>{{ (r.last.errors or [])[:1]|join }}</small></td>
+    {% else %}<td colspan="5" class="muted">Not run yet</td>{% endif %}</tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

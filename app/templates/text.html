@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}
+<div class="crumbs"><a href="/circulars/{{ c.id }}">Back to circular</a></div>
+<h1>Extracted text · version {{ v.version_no }}</h1>
+<p class="muted">Method: {{ v.extraction_method }}{% if v.unreadable_pages %} · Pages without text: {{ v.unreadable_pages|join(', ') }}{% endif %}. This is untrusted document content, shown as plain text.</p>
+<pre class="doctext">{{ v.extracted_text }}</pre>
+{% endblock %}

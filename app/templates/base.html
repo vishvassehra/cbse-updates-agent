@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}CBSE Updates{% endblock %} · Okie Dokie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <div class="brand"><span class="dot"></span>CBSE Updates <small>Approval Portal</small></div>
+  <nav>
+    {% set p = request.url.path %}
+    <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
+    <a href="/circulars" class="{{ 'on' if p.startswith('/circulars') }}">Circulars</a>
+    <a href="/sources" class="{{ 'on' if p.startswith('/sources') }}">Sources</a>
+    <a href="/emails" class="{{ 'on' if p.startswith('/emails') }}">Emails</a>
+    <a href="/publications" class="{{ 'on' if p.startswith('/publications') }}">Publications</a>
+    <a href="/settings" class="{{ 'on' if p.startswith('/settings') }}">Settings</a>
+  </nav>
+  <div class="who">
+    {% if settings.publish_mode != 'http' %}<span class="pill pill-test">Test mode · mock API</span>{% endif %}
+    {% if settings.email_mode == 'test' %}<span class="pill pill-test">Test email</span>{% endif %}
+    <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="link">Sign out</button></form>
+  </div>
+</header>
+{% endif %}
+<main class="{% block mainclass %}wrap{% endblock %}">
+  {% for f in flashes %}<div class="flash flash-{{ f.kind }}">{{ f.msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

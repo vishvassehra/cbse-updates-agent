@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% import "_macros.html" as mc %}{% block title %}Circulars{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Circulars</h1></div>
+<div class="tabs">
+  <a href="/circulars" class="{{ 'on' if not f.status }}">All</a>
+  {% for st in statuses %}<a href="/circulars?status={{ st }}" class="{{ 'on' if f.status == st }}">{{ STATUS_LABELS[st] }} <small>{{ counts.get(st, 0) }}</small></a>{% endfor %}
+</div>
+<form class="filters" method="get">
+  <input type="hidden" name="status" value="{{ f.status }}">
+  <input name="q" value="{{ f.q }}" placeholder="Search title or number">
+  <select name="category"><option value="">All categories</option>{% for c in categories %}<option {{ 'selected' if f.category == c }}>{{ c }}</option>{% endfor %}</select>
+  <select name="priority"><option value="">All priorities</option>{% for p in priorities %}<option {{ 'selected' if f.priority == p }}>{{ p }}</option>{% endfor %}</select>
+  <label class="inline">From <input type="date" name="date_from" value="{{ f.date_from }}"></label>
+  <label class="inline">To <input type="date" name="date_to" value="{{ f.date_to }}"></label>
+  <label class="inline"><input type="checkbox" name="flagged" value="1" {{ 'checked' if f.flagged }}> Needs checking</label>
+  <button class="btn">Filter</button> <a href="/circulars" class="btn ghost">Clear</a>
+</form>
+<div class="card flush">
+<table class="tbl">
+<thead><tr><th>Issued</th><th>Circular</th><th>Category</th><th>Priority</th><th>Next deadline</th><th>Status</th></tr></thead>
+<tbody>
+{% for c in rows %}{% set ct = c.latest_summary.content if c.latest_summary else {} %}
+<tr>
+  <td class="nowrap">{{ c.issue_date.strftime('%d %b %Y') if c.issue_date else '—' }}</td>
+  <td><a href="/circulars/{{ c.id }}"><b>{{ c.title|truncate(110) }}</b></a><br>
+    <small class="muted">{{ c.circular_number or 'No number' }} · {{ c.primary_source }}</small> {{ mc.change(c.change_type) }}
+    {% if c.needs_review %}<span class="tag warn">needs checking</span>{% endif %}</td>
+  <td>{{ ct.get('category', '') }}</td>
+  <td>{{ mc.prio(ct.get('priority')) }}</td>
+  <td class="nowrap">{% set dl = ct.get('deadlines') or [] %}{{ dl[0].date if dl else '—' }}</td>
+  <td>{{ mc.status(c.status) }}</td>
+</tr>{% else %}<tr><td colspan="6" class="muted center">No circulars match these filters.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Emails{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Approval emails</h1></div>
+<p class="muted">Mode: <b>{{ settings.email_mode }}</b>{% if settings.email_mode == 'test' %} – emails are saved here and in data/outbox, never sent{% endif %}. Approver: {{ settings.approver_emails|join(', ') }}</p>
+{% for e in rows %}
+<section class="card"><div class="pagehead"><div><b>{{ e.subject }}</b><br><small class="muted">{{ e.created_at.strftime('%d %b %Y %H:%M') }} UTC · to {{ e.recipients|join(', ') }} · {{ e.mode }} · {{ e.status }}{% if e.error %} · <span class="red">{{ e.error }}</span>{% endif %}</small></div></div>
+<details><summary>Show email</summary><iframe class="emailframe" sandbox src="/emails/{{ e.id }}/body"></iframe></details></section>
+{% else %}<p class="muted">No approval emails yet.</p>{% endfor %}
+{% endblock %}

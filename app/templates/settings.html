@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Settings</h1></div>
+{% for p in problems %}<div class="flash flash-warning">{{ p }}</div>{% endfor %}
+<div class="grid2">
+<section class="card"><h2>Current configuration</h2><p class="small muted">Set in environment variables; secrets are never shown.</p>
+<table class="tbl small"><tbody>
+<tr><td>Environment</td><td>{{ st.app_env }}{{ ' · DEMO MODE' if st.demo_mode }}</td></tr>
+<tr><td>AI provider</td><td>{{ provider }}{% if provider == 'anthropic' %} · {{ st.anthropic_model }} · effort {{ st.anthropic_effort }}{% endif %} · API key {{ 'configured' if st.anthropic_api_key else 'not configured (AI off)' }} · send PDF {{ st.llm_send_pdf }}</td></tr>
+<tr><td>Sources</td><td>{{ st.sources_enabled|join(', ') }}</td></tr>
+<tr><td>Schedule</td><td>hours {{ st.monitor_cron_hours }}, minute {{ st.monitor_cron_minute }}, {{ st.timezone }} · {{ 'on' if st.scheduler_enabled else 'off' }}</td></tr>
+<tr><td>First-run lookback</td><td>{{ st.initial_lookback_days }} days</td></tr>
+<tr><td>Email</td><td>{{ st.email_mode }} · to {{ st.approver_emails|join(', ') }}{% if st.email_mode == 'smtp' %} · via {{ st.smtp_host }}{% endif %}</td></tr>
+<tr><td>Publication</td><td>{{ st.publish_mode }} · real delivery {{ 'enabled' if st.publish_real_enabled else 'disabled' }}{% if st.publish_api_url %} · {{ st.publish_api_url }}{% endif %} · auto-publish after approval {{ 'on' if st.publish_auto_after_approval else 'off' }}</td></tr>
+<tr><td>Database</td><td>{{ st.database_url.split('://')[0] }}</td></tr>
+</tbody></table></section>
+<section class="card"><h2>Mock Academic App API</h2>
+<p class="small muted">Choose how the mock API answers, to test failures safely.</p>
+<form method="post" action="/settings/mock-mode"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+{% for mm in mock_modes %}<label class="check"><input type="radio" name="mode" value="{{ mm }}" {{ 'checked' if mm == mock_mode }}> {{ mm }}</label>{% endfor %}
+<button class="btn">Save</button></form></section>
+</div>
+{% endblock %}

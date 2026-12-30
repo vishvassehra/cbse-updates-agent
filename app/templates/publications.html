@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Publications{% endblock %}
+{% block content %}
+<div class="pagehead"><h1>Publication attempts</h1></div>
+<p class="muted">Mode: <b>{{ settings.publish_mode }}</b> · real delivery {{ 'ON' if settings.publish_mode == 'http' and settings.publish_real_enabled else 'off' }}</p>
+<section class="card flush"><table class="tbl"><thead><tr><th>When (UTC)</th><th>Circular</th><th>Publication ID</th><th>Try</th><th>Mode</th><th>HTTP</th><th>Outcome</th><th>Response / error</th></tr></thead><tbody>
+{% for a in rows %}<tr><td class="nowrap">{{ a.created_at.strftime('%d %b %H:%M:%S') }}</td><td><a href="/circulars/{{ a.circular_id }}">#{{ a.circular_id }}</a></td><td><code>{{ a.publication_id }}</code></td><td>{{ a.attempt_no }}</td><td>{{ a.mode }}</td><td>{{ a.http_status or '—' }}</td>
+<td><span class="health h-{{ 'ok' if a.outcome == 'success' else ('partial' if a.outcome == 'uncertain' else 'error') }}">{{ a.outcome }}</span></td><td class="small">{{ (a.error or a.response_body or '')|truncate(160) }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted center">No attempts yet.</td></tr>{% endfor %}</tbody></table></section>
+<h2>Received by the mock Academic App API</h2>
+<section class="card flush"><table class="tbl"><thead><tr><th>Received (UTC)</th><th>Idempotency key</th><th>Title</th></tr></thead><tbody>
+{% for r in received %}<tr><td>{{ r.received_at.strftime('%d %b %H:%M:%S') }}</td><td><code>{{ r.idempotency_key }}</code></td><td>{{ r.payload.get('title') }}</td></tr>{% else %}<tr><td colspan="3" class="muted center">Nothing received.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

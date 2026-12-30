@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}{% block mainclass %}login-wrap{% endblock %}
+{% block content %}
+<div class="card login">
+  <div class="brand big"><span class="dot"></span>CBSE Updates</div>
+  <p class="muted">Sign in to review and approve circulars.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+    <label>Username<input name="username" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary full">Sign in</button>
+  </form>
+</div>
+{% endblock %}
